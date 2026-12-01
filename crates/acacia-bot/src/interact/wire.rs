@@ -2,14 +2,16 @@
 
 use acacia_client::proto::manual::shield_item_id;
 use acacia_client::proto::packets::{
-    Animate, AnimateActionId, Interact, InteractActionId, InventoryTransaction, MobEquipment, PlayerAction, PlayerAuthInputBlockActionItem,
+    Animate, AnimateActionId, AnimateHand, Interact, InteractActionId, InventoryTransaction, MobEquipment, PlayerAction,
+    PlayerAuthInputBlockActionItem,
 };
 use acacia_client::proto::types::{
     Action, BlockCoordinates, ItemExtraDataWithBlockingTick, ItemExtraDataWithBlockingTickHasNbt,
     ItemExtraDataWithBlockingTickNbt, ItemExtraDataWithoutBlockingTick, ItemExtraDataWithoutBlockingTickHasNbt,
     ItemExtraDataWithoutBlockingTickNbt, ItemV4, ItemV4Extra, Transaction, TransactionLegacy, TransactionTransactionData,
-    TransactionTransactionDataItemRelease, TransactionTransactionDataItemReleaseActionType,
+    TransactionTransactionDataItemRelease, TransactionTransactionDataItemReleaseActionType, TransactionTransactionDataItemReleaseHand,
     TransactionTransactionDataItemUseOnEntity, TransactionTransactionDataItemUseOnEntityActionType,
+    TransactionTransactionDataItemUseOnEntityHand,
     TransactionTransactionType, TransactionUseItem, TransactionUseItemActionType, TransactionUseItemClientCooldownState,
     TransactionUseItemClientPrediction, TransactionUseItemHand, TransactionUseItemTriggerType, Vec3f, Vec3i, WindowID,
 };
@@ -101,6 +103,7 @@ pub(crate) fn swing(runtime_id: u64, source: Option<SwingSource>) -> Animate {
         data: 0.0,
         has_swing_source: source.is_some(),
         swing_source: source.map(|s| s.name().to_owned()),
+        hand: AnimateHand::MainHand,
     }
 }
 
@@ -224,6 +227,10 @@ pub(crate) fn use_on_entity(hand: Hand, runtime_id: u64, attack: bool, click: Ve
             entity_runtime_id: runtime_id,
             action_type,
             hotbar_slot: i32::from(hand.slot),
+            hand: match hand.hand {
+                TransactionUseItemHand::OffHand => TransactionTransactionDataItemUseOnEntityHand::OffHand,
+                _ => TransactionTransactionDataItemUseOnEntityHand::MainHand,
+            },
             held_item: hand.item,
             player_pos: vec3f(hand.eye),
             click_pos: vec3f(click),
@@ -240,6 +247,10 @@ pub(crate) fn release(hand: Hand) -> InventoryTransaction {
             hotbar_slot: i32::from(hand.slot),
             held_item: hand.item,
             head_pos: vec3f(hand.eye),
+            hand: match hand.hand {
+                TransactionUseItemHand::OffHand => TransactionTransactionDataItemReleaseHand::OffHand,
+                _ => TransactionTransactionDataItemReleaseHand::MainHand,
+            },
         }),
     )
 }

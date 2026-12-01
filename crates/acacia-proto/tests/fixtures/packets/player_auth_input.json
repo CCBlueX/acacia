@@ -271,15 +271,14 @@
    "request_id": 11070,
    "actions": [
     {
-     "type_id": "optional",
+     "type_id": "craft_grindstone_request",
      "legacy_type_id": 31,
-     "recipe_network_id": 9004,
-     "filtered_string_index": 626916644
+     "recipe_network_id": -213816120,
+     "times_crafted": 165,
+     "cost": 4876
     }
    ],
-   "custom_names": [
-    ""
-   ],
+   "custom_names": [],
    "cause": "cartography_text"
   },
   "block_action": [

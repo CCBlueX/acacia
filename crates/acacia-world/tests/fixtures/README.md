@@ -10,6 +10,9 @@ One packet per file: varint header (`id | sender << 10 | target << 12`) followed
 - `bds/` — local BDS 1.26.52. `LevelChunk` is in sub-chunk request mode (`sub_chunk_count` 0,
   `highest_subchunk_count` set, payload = biomes only); block data needs `SubchunkRequest`/`Subchunk`.
 
+Both sets were captured on protocol 2193. For protocol 2225 their `StartGame` and `LevelChunk` were decoded
+with the 1.26.51 schema and encoded with the 1.26.60 one (the new fields at their defaults), not captured again.
+
 Capture more with
 `cargo run -p acacia-client --example capture -- <server> <name|@account> <secs> <outdir> [ids...]`
 (ids: 11 StartGame, 58 LevelChunk, 174 SubChunk, 21 UpdateBlock, 172 UpdateSubChunkBlocks).

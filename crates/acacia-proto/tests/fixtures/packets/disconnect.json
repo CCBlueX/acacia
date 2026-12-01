@@ -6,7 +6,7 @@
   "filtered_message": "1bzzz9x0"
  },
  {
-  "reason": "world_transfer_not_primary_client",
+  "reason": "server_shutdown",
   "hide_disconnect_reason": false,
   "message": " yb",
   "filtered_message": ":b_xbxa"
@@ -16,7 +16,7 @@
   "hide_disconnect_reason": true
  },
  {
-  "reason": "sub_client_login_disabled",
+  "reason": "deep_link_trying_to_open_demo_world_while_signed_in",
   "hide_disconnect_reason": false,
   "message": "",
   "filtered_message": ""
