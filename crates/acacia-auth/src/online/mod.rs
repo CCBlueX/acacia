@@ -14,6 +14,8 @@ mod jwks;
 mod live;
 #[cfg(test)]
 mod live_tests;
+#[cfg(test)]
+mod device_code_tests;
 mod minecraft;
 mod mpsd;
 mod nsal;
@@ -29,7 +31,8 @@ pub use java_key::JavaProfileKey;
 pub use cache::{CacheError, FileTokenCache, MemoryTokenCache, Stored, TokenCache, Versioned};
 pub use tokens::{CachedCredentials, CachedTokens};
 pub use client::AuthClient;
-pub use config::{AuthConfig, GAME_VERSION, Title};
+pub use config::endpoints::RP_XBOXLIVE as XBOX_LIVE_RELYING_PARTY;
+pub use config::{AuthConfig, Endpoints, GAME_VERSION, Title};
 pub use live::{DeviceCodePrompt, MsaToken};
 pub use minecraft::{PlayFabSession, QosBeacon, ServiceToken, SignalingEnvironment};
 pub use friend_world::{

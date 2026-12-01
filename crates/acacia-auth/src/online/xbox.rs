@@ -108,16 +108,10 @@ pub(crate) async fn device_token(http: &Http, title: Title, key: &SigningKey) ->
             "ProofKey": proof_key_jwk(key),
         },
     });
-    let req = http.xbox_post(
-        ep::DEVICE_AUTH,
-        title.user_agent(),
-        Some("1"),
-        None,
-        serde_json::to_vec(&body)?,
-        key,
-    );
-    let t: WireToken = http.json(req, ep::DEVICE_AUTH).await?;
-    t.into_token(ep::DEVICE_AUTH)
+    let url = &http.endpoints.device_auth;
+    let req = http.xbox_post(url, title.user_agent(), Some("1"), None, serde_json::to_vec(&body)?, key);
+    let t: WireToken = http.json(req, url).await?;
+    t.into_token(url)
 }
 
 #[derive(Deserialize)]
@@ -147,13 +141,13 @@ pub(crate) async fn sisu_authorize(
         "SiteName": "user.auth.xboxlive.com",
         "UseModernGamertag": true,
     });
-    let req =
-        http.xbox_post(ep::SISU_AUTHORIZE, title.user_agent(), None, None, serde_json::to_vec(&body)?, key);
-    let r: SisuResponse = http.json(req, ep::SISU_AUTHORIZE).await?;
+    let url = &http.endpoints.sisu_authorize;
+    let req = http.xbox_post(url, title.user_agent(), None, None, serde_json::to_vec(&body)?, key);
+    let r: SisuResponse = http.json(req, url).await?;
     Ok(SisuTokens {
-        title: r.title_token.into_token(ep::SISU_AUTHORIZE)?,
-        user: r.user_token.into_token(ep::SISU_AUTHORIZE)?,
-        authorization: r.authorization_token.into_token(ep::SISU_AUTHORIZE)?,
+        title: r.title_token.into_token(url)?,
+        user: r.user_token.into_token(url)?,
+        authorization: r.authorization_token.into_token(url)?,
     })
 }
 
@@ -174,7 +168,7 @@ pub(crate) async fn live_tokens(http: &Http, title: Title, key: &SigningKey, msa
         let req = http.xbox_post(url, title.user_agent(), Some("1"), None, serde_json::to_vec(&body)?, key);
         http.json::<WireToken>(req, url).await?.into_token(url)
     };
-    Ok((post(ep::TITLE_AUTH, title_body).await?, post(ep::USER_AUTH, user_body).await?))
+    Ok((post(&http.endpoints.title_auth, title_body).await?, post(&http.endpoints.user_auth, user_body).await?))
 }
 
 /// `POST xsts.auth.xboxlive.com/xsts/authorize` for one relying party.
@@ -197,19 +191,13 @@ pub(crate) async fn xsts(
             "UserTokens": [user_token.token],
         },
     });
-    let req = http.xbox_post(
-        ep::XSTS_AUTHORIZE,
-        title.user_agent(),
-        Some("1"),
-        None,
-        serde_json::to_vec(&body)?,
-        key,
-    );
-    let t: WireToken = http.json(req, ep::XSTS_AUTHORIZE).await?;
-    let token = t.into_token(ep::XSTS_AUTHORIZE)?;
+    let url = &http.endpoints.xsts_authorize;
+    let req = http.xbox_post(url, title.user_agent(), Some("1"), None, serde_json::to_vec(&body)?, key);
+    let t: WireToken = http.json(req, url).await?;
+    let token = t.into_token(url)?;
     if token.user_hash.is_none() {
         return Err(Error::Protocol {
-            endpoint: ep::XSTS_AUTHORIZE.into(),
+            endpoint: url.clone(),
             reason: "XSTS token has no user claims".into(),
         });
     }

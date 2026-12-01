@@ -6,7 +6,7 @@ use reqwest::header::HeaderMap;
 use reqwest::{RequestBuilder, Response};
 use serde::de::DeserializeOwned;
 
-use super::config::AuthConfig;
+use super::config::{AuthConfig, Endpoints};
 use super::sign;
 use crate::{Error, Result, XboxError};
 
@@ -14,6 +14,7 @@ use crate::{Error, Result, XboxError};
 /// signed requests are rejected when the FILETIME drifts too far from Microsoft's clock.
 pub(crate) struct Http {
     pub client: reqwest::Client,
+    pub endpoints: Endpoints,
     skew_ms: AtomicI64,
 }
 
@@ -23,7 +24,7 @@ impl Http {
         if let Some(proxy) = &cfg.proxy {
             builder = builder.proxy(reqwest::Proxy::all(proxy)?);
         }
-        Ok(Self { client: builder.build()?, skew_ms: AtomicI64::new(0) })
+        Ok(Self { client: builder.build()?, endpoints: cfg.endpoints.clone(), skew_ms: AtomicI64::new(0) })
     }
 
     fn local_ms() -> i64 {

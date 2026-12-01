@@ -55,7 +55,7 @@ pub(crate) struct Discovery {
 }
 
 pub(crate) async fn discover(http: &Http, game_version: &str) -> Result<Discovery> {
-    let url = format!("{}/{game_version}", ep::DISCOVERY);
+    let url = format!("{}/{game_version}", http.endpoints.discovery);
     let req = http
         .client
         .get(&url)
@@ -95,13 +95,13 @@ pub(crate) async fn mojang_chain(
     }
     let req = http
         .client
-        .post(ep::MOJANG_CHAIN)
+        .post(&http.endpoints.mojang_chain)
         .header("User-Agent", "MCPE/Android")
         .header("Client-Version", game_version)
         .header("Content-Type", "application/json")
         .header("Authorization", xsts.authorization())
         .body(json!({ "identityPublicKey": identity_public_key }).to_string());
-    let c: Chain = http.json(req, ep::MOJANG_CHAIN).await?;
+    let c: Chain = http.json(req, &http.endpoints.mojang_chain).await?;
     Ok(c.chain)
 }
 
@@ -139,7 +139,10 @@ pub(crate) async fn playfab_login(
     struct Envelope {
         data: Data,
     }
-    let url = format!("https://{}/Client/LoginWithXbox", env.playfab_host());
+    let url = match &http.endpoints.playfab {
+        Some(base) => format!("{}/Client/LoginWithXbox", base.trim_end_matches('/')),
+        None => format!("https://{}/Client/LoginWithXbox", env.playfab_host()),
+    };
     let auth = xsts.authorization();
     let body = json!({
         "TitleId": env.playfab_title_id,

@@ -5,7 +5,7 @@ use p384::ecdsa::SigningKey;
 use serde_json::Value;
 
 use super::tokens::{CachedCredentials, CachedTokens};
-use super::config::{AuthConfig, endpoints as ep};
+use super::config::{AuthConfig, Title, endpoints as ep};
 use super::http::Http;
 use super::live::{self, DeviceCodePrompt, MsaToken};
 use super::minecraft::{self, AuthEnvironment, Discovery, PlayFabSession, QosBeacon, ServiceToken, SignalingEnvironment};
@@ -50,6 +50,10 @@ impl AuthClient {
         live::poll_device_code(&self.http, self.cfg.title, prompt).await
     }
 
+    pub async fn check_device_code(&self, prompt: &DeviceCodePrompt) -> Result<Option<MsaToken>> {
+        live::check_device_code(&self.http, self.cfg.title, prompt).await
+    }
+
     pub async fn refresh_msa(&self, token: &MsaToken) -> Result<MsaToken> {
         live::refresh(&self.http, self.cfg.title, token).await
     }
@@ -73,7 +77,15 @@ impl AuthClient {
         state: &mut CachedTokens,
         client_key: &SigningKey,
     ) -> Result<LoginCredentials> {
-        let client_pub = public_key_der_b64(client_key);
+        self.credentials_for_key(state, &public_key_der_b64(client_key)).await
+    }
+
+    pub async fn credentials_for_key(
+        &self,
+        state: &mut CachedTokens,
+        client_public_key: &str,
+    ) -> Result<LoginCredentials> {
+        let client_pub = client_public_key.to_owned();
         if let Some(c) = &state.credentials
             && c.client_public_key == client_pub
             && c.credentials.expires_at - 60 > now_unix()
@@ -151,12 +163,16 @@ impl AuthClient {
             return Ok(t.clone());
         }
         let (key, device, sisu) = self.xbox_session(state).await?;
+        if relying_party == ep::RP_XBOXLIVE {
+            return Ok(sisu.authorization);
+        }
         let t = xbox::xsts(&self.http, self.cfg.title, &key, relying_party, &device, &sisu.title, &sisu.user).await?;
         state.xsts.insert(relying_party.to_owned(), t.clone());
         Ok(t)
     }
 
-    /// Proof key and SISU tokens, refreshing the MSA, device and SISU tokens as needed.
+    /// Proof key and SISU tokens, refreshing the MSA, device and SISU tokens as needed. The
+    /// Nintendo Switch title gets the same three tokens the `live` way, as prismarine-auth does.
     async fn xbox_session(
         &self,
         state: &mut CachedTokens,
@@ -168,8 +184,15 @@ impl AuthClient {
         let sisu = match state.sisu.clone().filter(|s| s.is_valid()) {
             Some(s) => s,
             None => {
-                let s = xbox::sisu_authorize(&self.http, title, &key, &msa.access_token, &device)
-                    .await?;
+                let s = if title == Title::NintendoSwitch {
+                    let (title_token, user) =
+                        xbox::live_tokens(&self.http, title, &key, &msa.access_token, &device).await?;
+                    let authorization =
+                        xbox::xsts(&self.http, title, &key, ep::RP_XBOXLIVE, &device, &title_token, &user).await?;
+                    SisuTokens { title: title_token, user, authorization }
+                } else {
+                    xbox::sisu_authorize(&self.http, title, &key, &msa.access_token, &device).await?
+                };
                 state.xsts.insert(ep::RP_XBOXLIVE.into(), s.authorization.clone());
                 state.sisu = Some(s.clone());
                 s

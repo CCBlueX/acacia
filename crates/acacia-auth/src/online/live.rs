@@ -63,12 +63,12 @@ struct OAuthError {
 }
 
 pub(crate) async fn start_device_code(http: &Http, title: Title) -> Result<DeviceCodePrompt> {
-    let req = http.client.post(ep::LIVE_DEVICE_CODE).form(&[
+    let req = http.client.post(&http.endpoints.live_device_code).form(&[
         ("client_id", title.client_id()),
         ("scope", ep::LIVE_SCOPE),
         ("response_type", "device_code"),
     ]);
-    let r: DeviceCodeResponse = http.json(req, ep::LIVE_DEVICE_CODE).await?;
+    let r: DeviceCodeResponse = http.json(req, &http.endpoints.live_device_code).await?;
     Ok(DeviceCodePrompt {
         user_code: r.user_code,
         verification_uri: r.verification_uri,
@@ -91,26 +91,52 @@ pub(crate) async fn poll_device_code(
         if now_unix() > deadline {
             return Err(Error::DeviceCodeExpired);
         }
-        let req = http.client.post(ep::LIVE_TOKEN).form(&[
-            ("client_id", title.client_id()),
-            ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
-            ("device_code", prompt.device_code.as_str()),
-            ("scope", ep::LIVE_SCOPE),
-        ]);
-        match token_request(req).await {
-            Ok(t) => return Ok(t),
-            Err(Error::OAuth { code, .. }) if code == "authorization_pending" => {}
-            Err(Error::OAuth { code, .. }) if code == "slow_down" => interval += 5,
-            Err(Error::OAuth { code, .. }) if code == "expired_token" => {
-                return Err(Error::DeviceCodeExpired);
-            }
-            Err(Error::OAuth { code, .. })
-                if code == "access_denied" || code == "authorization_declined" =>
-            {
-                return Err(Error::DeviceCodeDeclined);
-            }
-            Err(e) => return Err(e),
+        match poll_once(http, title, prompt).await? {
+            Poll::Token(t) => return Ok(t),
+            Poll::Pending => {}
+            Poll::SlowDown => interval += 5,
         }
+    }
+}
+
+pub(crate) async fn check_device_code(
+    http: &Http,
+    title: Title,
+    prompt: &DeviceCodePrompt,
+) -> Result<Option<MsaToken>> {
+    if now_unix() > prompt.issued_at + prompt.expires_in as i64 {
+        return Err(Error::DeviceCodeExpired);
+    }
+    Ok(match poll_once(http, title, prompt).await? {
+        Poll::Token(t) => Some(t),
+        Poll::Pending | Poll::SlowDown => None,
+    })
+}
+
+enum Poll {
+    Token(MsaToken),
+    Pending,
+    SlowDown,
+}
+
+async fn poll_once(http: &Http, title: Title, prompt: &DeviceCodePrompt) -> Result<Poll> {
+    let req = http.client.post(&http.endpoints.live_token).form(&[
+        ("client_id", title.client_id()),
+        ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
+        ("device_code", prompt.device_code.as_str()),
+        ("scope", ep::LIVE_SCOPE),
+    ]);
+    match token_request(req).await {
+        Ok(t) => Ok(Poll::Token(t)),
+        Err(Error::OAuth { code, .. }) if code == "authorization_pending" => Ok(Poll::Pending),
+        Err(Error::OAuth { code, .. }) if code == "slow_down" => Ok(Poll::SlowDown),
+        Err(Error::OAuth { code, .. }) if code == "expired_token" => Err(Error::DeviceCodeExpired),
+        Err(Error::OAuth { code, .. })
+            if code == "access_denied" || code == "authorization_declined" =>
+        {
+            Err(Error::DeviceCodeDeclined)
+        }
+        Err(e) => Err(e),
     }
 }
 
@@ -121,7 +147,7 @@ pub(crate) async fn refresh(http: &Http, title: Title, token: &MsaToken) -> Resu
     })?;
     let req = http
         .client
-        .post(ep::LIVE_TOKEN)
+        .post(&http.endpoints.live_token)
         .header("User-Agent", title.user_agent())
         .form(&[
             ("grant_type", "refresh_token"),

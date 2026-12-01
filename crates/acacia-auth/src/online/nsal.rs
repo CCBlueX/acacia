@@ -81,7 +81,7 @@ impl TitleData {
 }
 
 pub(crate) async fn fetch_default(http: &Http) -> Result<TitleData> {
-    let url = format!("{}/default/endpoints?type=1", ep::NSAL_TITLES);
+    let url = format!("{}/default/endpoints?type=1", http.endpoints.nsal_titles);
     let req = http.client.get(&url).header("x-xbl-contract-version", "1");
     http.json(req, &url).await
 }
@@ -92,7 +92,7 @@ pub(crate) async fn fetch_current(
     key: &SigningKey,
     xboxlive: &XboxToken,
 ) -> Result<TitleData> {
-    let url = format!("{}/current/endpoints", ep::NSAL_TITLES);
+    let url = format!("{}/current/endpoints", http.endpoints.nsal_titles);
     let auth = xboxlive.authorization();
     let ft = sign::filetime(http.server_now_nanos());
     let signature = sign::signature_header(key, ft, "GET", "/titles/current/endpoints", &auth, b"");

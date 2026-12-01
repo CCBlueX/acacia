@@ -53,6 +53,7 @@ pub struct AuthConfig {
     pub timeout: Duration,
     /// Game version sent to discovery, `Client-Version` and session/start.
     pub game_version: String,
+    pub endpoints: Endpoints,
 }
 
 impl Default for AuthConfig {
@@ -62,6 +63,7 @@ impl Default for AuthConfig {
             proxy: None,
             timeout: Duration::from_secs(30),
             game_version: GAME_VERSION.into(),
+            endpoints: Endpoints::default(),
         }
     }
 }
@@ -69,6 +71,43 @@ impl Default for AuthConfig {
 /// The current vanilla release on protocol 2225; keep equal to acacia-proto's `GAME_VERSION`
 /// (tools/codegen/data/version.json).
 pub const GAME_VERSION: &str = "1.26.60";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Endpoints {
+    pub live_device_code: String,
+    pub live_token: String,
+    pub device_auth: String,
+    pub title_auth: String,
+    pub user_auth: String,
+    pub sisu_authorize: String,
+    pub xsts_authorize: String,
+    pub nsal_titles: String,
+    pub mojang_chain: String,
+    pub discovery: String,
+    pub playfab: Option<String>,
+    pub java_login: String,
+    pub java_profile: String,
+}
+
+impl Default for Endpoints {
+    fn default() -> Self {
+        Self {
+            live_device_code: endpoints::LIVE_DEVICE_CODE.into(),
+            live_token: endpoints::LIVE_TOKEN.into(),
+            device_auth: endpoints::DEVICE_AUTH.into(),
+            title_auth: endpoints::TITLE_AUTH.into(),
+            user_auth: endpoints::USER_AUTH.into(),
+            sisu_authorize: endpoints::SISU_AUTHORIZE.into(),
+            xsts_authorize: endpoints::XSTS_AUTHORIZE.into(),
+            nsal_titles: endpoints::NSAL_TITLES.into(),
+            mojang_chain: endpoints::MOJANG_CHAIN.into(),
+            discovery: endpoints::DISCOVERY.into(),
+            playfab: None,
+            java_login: endpoints::JAVA_LOGIN.into(),
+            java_profile: endpoints::JAVA_PROFILE.into(),
+        }
+    }
+}
 
 pub(crate) mod endpoints {
     pub const LIVE_DEVICE_CODE: &str = "https://login.live.com/oauth20_connect.srf";
@@ -91,4 +130,6 @@ pub(crate) mod endpoints {
 
     /// User-Agent gophertunnel sends to *.minecraft-services.net (libHttpClient).
     pub const SERVICES_USER_AGENT: &str = "libhttpclient/1.0.0.0";
+    pub const JAVA_LOGIN: &str = "https://api.minecraftservices.com/authentication/login_with_xbox";
+    pub const JAVA_PROFILE: &str = "https://api.minecraftservices.com/minecraft/profile";
 }

@@ -8,13 +8,11 @@ use super::account::Account;
 use super::client::AuthClient;
 use super::http::Http;
 use super::tokens::CachedTokens;
-use super::xbox::{self, XboxToken};
+use super::xbox::XboxToken;
 use crate::jwt::now_unix;
 use crate::{Error, Result};
 
 pub const JAVA_RELYING_PARTY: &str = "rp://api.minecraftservices.com/";
-const LOGIN: &str = "https://api.minecraftservices.com/authentication/login_with_xbox";
-const PROFILE: &str = "https://api.minecraftservices.com/minecraft/profile";
 const JOIN: &str = "https://sessionserver.mojang.com/session/minecraft/join";
 
 /// A signed-in Java Edition player.
@@ -48,23 +46,22 @@ struct Profile {
 
 async fn profile(http: &Http, xsts: &XboxToken) -> Result<JavaProfile> {
     let body = json!({ "identityToken": xsts.authorization() }).to_string();
-    let login: Login = http.json(http.client.post(LOGIN).header(CONTENT_TYPE, "application/json").body(body), LOGIN).await?;
-    let p: Profile = http.json(http.client.get(PROFILE).bearer_auth(&login.access_token), PROFILE).await?;
+    let ep = &http.endpoints;
+    let login: Login = http.json(http.client.post(&ep.java_login).header(CONTENT_TYPE, "application/json").body(body), &ep.java_login).await?;
+    let p: Profile = http.json(http.client.get(&ep.java_profile).bearer_auth(&login.access_token), &ep.java_profile).await?;
     Ok(JavaProfile { access_token: login.access_token, uuid: p.id, name: p.name, expires_at: now_unix() + login.expires_in })
 }
 
-async fn java_xsts(client: &AuthClient, state: &mut CachedTokens) -> Result<XboxToken> {
-    if let Some(t) = state.xsts.get(JAVA_RELYING_PARTY).filter(|t| t.is_valid()) {
-        return Ok(t.clone());
+impl AuthClient {
+    pub async fn java_profile_with(&self, state: &mut CachedTokens) -> Result<JavaProfile> {
+        if let Some(p) = state.java_profile.clone().filter(JavaProfile::is_valid) {
+            return Ok(p);
+        }
+        let xsts = self.xsts_with(state, JAVA_RELYING_PARTY).await?;
+        let p = profile(self.http(), &xsts).await?;
+        state.java_profile = Some(p.clone());
+        Ok(p)
     }
-    let title = client.config().title;
-    let msa = client.valid_msa(state).await?;
-    let key = state.xbox_key();
-    let device = client.valid_device(state, &key).await?;
-    let (title_token, user) = xbox::live_tokens(client.http(), title, &key, &msa.access_token, &device).await?;
-    let t = xbox::xsts(client.http(), title, &key, JAVA_RELYING_PARTY, &device, &title_token, &user).await?;
-    state.xsts.insert(JAVA_RELYING_PARTY.to_owned(), t.clone());
-    Ok(t)
 }
 
 impl Account {
@@ -73,16 +70,7 @@ impl Account {
     ///
     /// [`Title::NintendoSwitch`]: super::Title::NintendoSwitch
     pub async fn java_profile(&self) -> Result<JavaProfile> {
-        self.with_tokens(async |t| {
-            if let Some(p) = t.java_profile.clone().filter(JavaProfile::is_valid) {
-                return Ok(p);
-            }
-            let xsts = java_xsts(self.client(), t).await?;
-            let p = profile(self.client().http(), &xsts).await?;
-            t.java_profile = Some(p.clone());
-            Ok(p)
-        })
-        .await
+        self.with_tokens(async |t| self.client().java_profile_with(t).await).await
     }
 
     /// Tells the session server this player is joining the server identified by `server_hash`.
