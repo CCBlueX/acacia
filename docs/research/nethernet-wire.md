@@ -181,8 +181,9 @@ a=end-of-candidates                     (MOJ example; GN omits)
   On HTTP, the only way to deliver an error code is in a response body.
 
 ## Answered by testing against BDS 26.5x (2026-10-01)
-- Q2: a client `a=identity` is **required** even with `online-mode=false`, and it must carry a real
-  MultiplayerToken (a self-signed token gets error 37 in a 200 body).
+- Q2: a client `a=identity` is **required** even with `online-mode=false`. A token shaped like the server's own
+  (`cpk` as a JWK, domain `self`) gets error 37 in a 200 body; BDS 1.26.66.1 with `online-mode=false` takes the
+  offline Login's self-signed multiplayer token with an empty domain (2026-12-01).
 - Q3: BDS serves plain HTTP on the game port. `GET /v1/join` returns 200 with an **empty body** (no status JSON).
 - Q8: BDS **does** send ServerToClientHandshake, but the client must **not** enable encryption afterwards.
 - BDS's answer lists LAN and IPv6 host candidates; it reached a 127.0.0.1 client via peer-reflexive checks.

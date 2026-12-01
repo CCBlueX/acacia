@@ -263,7 +263,12 @@ impl ClientBuilder {
             Login::Online { credentials, key } => {
                 credentials.multiplayer_token.clone().map(|token| NetIdentity::multiplayer(key.clone(), token))
             }
-            Login::Offline { .. } => Some(NetIdentity::self_signed(offline_key.clone())),
+            Login::Offline { name } => {
+                let uuid = acacia_auth::login::offline_identity(name);
+                let named = acacia_auth::login::OfflineIdentity { name, xuid: "", uuid: &uuid };
+                let token = acacia_auth::login::offline_multiplayer_token(&named, &offline_key);
+                Some(NetIdentity { key: offline_key.clone(), token, domain: String::new() })
+            }
         };
         let transport = match (&self.login, self.transport) {
             (Login::Offline { .. }, TransportKind::Auto) => TransportKind::RakNet,

@@ -129,9 +129,13 @@ pub fn build_offline_connection_request_for(
     key: &SigningKey,
     client: &impl Serialize,
 ) -> Vec<u8> {
+    encode(&[String::new()], AUTH_TYPE_SELF_SIGNED, &offline_multiplayer_token(identity, key), &sign_client(key, client))
+}
+
+pub fn offline_multiplayer_token(identity: &OfflineIdentity, key: &SigningKey) -> String {
     let now = now_unix();
     let cpk = public_key_der_b64(key);
-    let token = sign(key, &SelfSignedTokenClaims {
+    sign(key, &SelfSignedTokenClaims {
         aud: MULTIPLAYER_AUDIENCE,
         exp: now + SIX_HOURS,
         nbf: now - SIX_HOURS,
@@ -142,8 +146,7 @@ pub fn build_offline_connection_request_for(
         xid: identity.xuid,
         xname: identity.name,
         leguuid: identity.uuid,
-    });
-    encode(&[String::new()], AUTH_TYPE_SELF_SIGNED, &token, &sign_client(key, client))
+    })
 }
 
 /// Splits a connection request into its envelope JSON and client-data JWT.

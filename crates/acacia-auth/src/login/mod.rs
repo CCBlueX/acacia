@@ -14,6 +14,7 @@ pub use skin::{PERSONA_PIECE_TYPES, Skin};
 pub use handshake::{build_server_handshake, client_public_key, parse_server_handshake};
 pub use request::{
     MULTIPLAYER_AUDIENCE, OfflineIdentity, build_connection_request, build_offline_connection_request,
-    build_offline_connection_request_for, offline_identity, split_connection_request, xuid_identity,
+    build_offline_connection_request_for, offline_identity, offline_multiplayer_token, split_connection_request,
+    xuid_identity,
 };
 pub use verify::{Identity, SigningKeys, VerifiedLogin, Verifier, VerifyError};
