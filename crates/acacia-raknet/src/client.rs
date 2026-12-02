@@ -62,6 +62,11 @@ impl Client {
         self.conn().and_then(Conn::rtt)
     }
 
+    /// Bytes given to [`Client::send`] that the server has not acknowledged yet.
+    pub fn queued_bytes(&self) -> usize {
+        self.conn().map_or(0, |conn| conn.send_queue().queued_bytes())
+    }
+
     pub fn is_connected(&self) -> bool {
         matches!(self.state, State::Connected(_))
     }
