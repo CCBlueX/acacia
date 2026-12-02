@@ -12,7 +12,7 @@ use crate::LoginCredentials;
 /// Everything reusable for one account. Persisting it (see [`super::TokenCache`]) keeps the Xbox
 /// device key and device token stable, which avoids device-token rate limits (gophertunnel
 /// `XBLTokenCache` exists for the same reason).
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct CachedTokens {
     pub msa: Option<MsaToken>,
     /// P-256 proof key for Xbox request signing, hex-encoded scalar.
@@ -41,6 +41,22 @@ pub struct CachedCredentials {
     /// SPKI base64 of the P-384 client key the chain and multiplayer token are bound to.
     pub client_public_key: String,
     pub credentials: LoginCredentials,
+}
+
+impl std::fmt::Debug for CachedTokens {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CachedTokens")
+            .field("msa", &self.msa)
+            .field("device_id", &self.device_id)
+            .field("device_token", &self.device_token)
+            .field("sisu", &self.sisu)
+            .field("xsts", &self.xsts)
+            .field("playfab", &self.playfab)
+            .field("service_token", &self.service_token)
+            .field("java_profile", &self.java_profile)
+            .field("credentials", &self.credentials)
+            .finish_non_exhaustive()
+    }
 }
 
 impl CachedTokens {

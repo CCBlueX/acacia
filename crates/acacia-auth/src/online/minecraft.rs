@@ -24,6 +24,15 @@ impl AuthEnvironment {
     pub fn playfab_host(&self) -> String {
         format!("{}.playfabapi.com", self.playfab_title_id.to_lowercase())
     }
+
+    fn is_trusted(&self, discovery: &str) -> bool {
+        let is_title = !self.playfab_title_id.is_empty() && self.playfab_title_id.bytes().all(|b| b.is_ascii_alphanumeric());
+        let Ok(service) = url::Url::parse(&self.service_uri) else { return false };
+        let is_minecraft = service.scheme() == "https"
+            && service.host_str().is_some_and(|host| host.ends_with(".minecraft-services.net"));
+        let is_configured = url::Url::parse(discovery).is_ok_and(|discovery| discovery.origin() == service.origin());
+        is_title && (is_minecraft || is_configured)
+    }
 }
 
 /// `serviceEnvironments.signaling.prod` from discovery: the NetherNet signaling service.
@@ -78,7 +87,11 @@ pub(crate) async fn discover(http: &Http, game_version: &str) -> Result<Discover
                 .collect()
         })
         .unwrap_or_default();
-    Ok(Discovery { auth: serde_json::from_value(env)?, signaling, qos_beacons })
+    let auth: AuthEnvironment = serde_json::from_value(env)?;
+    if !auth.is_trusted(&http.endpoints.discovery) {
+        return Err(Error::Protocol { endpoint: url, reason: "the auth environment names an unexpected host".into() });
+    }
+    Ok(Discovery { auth, signaling, qos_beacons })
 }
 
 /// `POST multiplayer.minecraft.net/authentication` → the 2-JWT Mojang chain bound to
@@ -105,7 +118,7 @@ pub(crate) async fn mojang_chain(
     Ok(c.chain)
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PlayFabSession {
     pub session_ticket: String,
     pub playfab_id: String,
@@ -159,11 +172,26 @@ pub(crate) async fn playfab_login(
 }
 
 /// Minecraft services `MCToken` (the `authorizationHeader` from session/start).
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ServiceToken {
     pub authorization_header: String,
     /// Unix seconds.
     pub valid_until: i64,
+}
+
+impl std::fmt::Debug for PlayFabSession {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PlayFabSession")
+            .field("playfab_id", &self.playfab_id)
+            .field("expires_at", &self.expires_at)
+            .finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for ServiceToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ServiceToken").field("valid_until", &self.valid_until).finish_non_exhaustive()
+    }
 }
 
 impl ServiceToken {
@@ -258,4 +286,32 @@ fn parse_time(s: &str, url: &str) -> Result<i64> {
     time::OffsetDateTime::parse(s, &time::format_description::well_known::Rfc3339)
         .map(|t| t.unix_timestamp())
         .map_err(|e| Error::Protocol { endpoint: url.into(), reason: format!("time {s:?}: {e}") })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::AuthEnvironment;
+
+    #[test]
+    fn only_minecraft_services_or_the_configured_origin_get_tokens() {
+        let discovery = "https://client.discovery.minecraft-services.net/api/v1.0/discovery/MinecraftPE/builds";
+        let stand_in = "http://127.0.0.1:9000/discovery";
+        let env = |service_uri: &str, title: &str| AuthEnvironment {
+            service_uri: service_uri.into(),
+            playfab_title_id: title.into(),
+        };
+        assert!(env("https://authorization.franchise.minecraft-services.net", "20CA2").is_trusted(discovery));
+        assert!(env("http://127.0.0.1:9000", "20CA2").is_trusted(stand_in));
+        for (uri, title) in [
+            ("http://authorization.franchise.minecraft-services.net", "20CA2"),
+            ("https://minecraft-services.net.example.org", "20CA2"),
+            ("https://evil.example", "20CA2"),
+            ("https://authorization.franchise.minecraft-services.net", "evil.example/x#"),
+            ("https://authorization.franchise.minecraft-services.net", ""),
+            ("http://127.0.0.1:9001", "20CA2"),
+        ] {
+            assert!(!env(uri, title).is_trusted(discovery), "{uri} {title}");
+            assert!(!env(uri, title).is_trusted(stand_in), "{uri} {title}");
+        }
+    }
 }

@@ -10,8 +10,18 @@ use super::sign::proof_key_jwk;
 use crate::jwt::now_unix;
 use crate::{Error, Result};
 
+impl std::fmt::Debug for XboxToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("XboxToken")
+            .field("not_after", &self.not_after)
+            .field("xuid", &self.xuid)
+            .field("gamertag", &self.gamertag)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A device, title, user or XSTS token.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct XboxToken {
     pub token: String,
     /// Unix seconds (`NotAfter`).

@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 /// Everything the Login packet needs from online auth. Bound to one P-384 client key: the
 /// chain's `identityPublicKey` and the multiplayer token's `cpk` both name that key.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LoginCredentials {
     /// Mojang-signed chain from `multiplayer.minecraft.net/authentication` (2 JWTs), without the
     /// client's self-signed head; [`crate::build_connection_request`] prepends that.
@@ -17,4 +17,16 @@ pub struct LoginCredentials {
     pub playfab_id: Option<String>,
     /// Unix seconds after which the chain or multiplayer token must be re-requested.
     pub expires_at: i64,
+}
+
+impl std::fmt::Debug for LoginCredentials {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LoginCredentials")
+            .field("xuid", &self.xuid)
+            .field("display_name", &self.display_name)
+            .field("identity", &self.identity)
+            .field("playfab_id", &self.playfab_id)
+            .field("expires_at", &self.expires_at)
+            .finish_non_exhaustive()
+    }
 }

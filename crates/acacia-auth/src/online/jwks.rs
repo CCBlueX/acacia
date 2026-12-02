@@ -24,7 +24,8 @@ impl AuthClient {
             let reason = format!("issuer {:?} serves keys at {:?}", config.issuer, config.jwks_uri);
             return Err(Error::Protocol { endpoint: config_url, reason });
         }
-        let jwks = self.http().send(self.services_get(&config.jwks_uri), &config.jwks_uri).await?.text().await?;
+        let response = self.http().send(self.services_get(&config.jwks_uri), &config.jwks_uri).await?;
+        let jwks = String::from_utf8_lossy(&super::http::read_body(response, &config.jwks_uri).await?).into_owned();
         Ok(SigningKeys::from_jwks(&jwks)?)
     }
 

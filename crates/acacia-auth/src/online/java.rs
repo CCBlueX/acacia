@@ -16,7 +16,7 @@ pub const JAVA_RELYING_PARTY: &str = "rp://api.minecraftservices.com/";
 const JOIN: &str = "https://sessionserver.mojang.com/session/minecraft/join";
 
 /// A signed-in Java Edition player.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct JavaProfile {
     pub access_token: String,
     /// Undashed, as the session server wants it.
@@ -29,6 +29,16 @@ pub struct JavaProfile {
 impl JavaProfile {
     fn is_valid(&self) -> bool {
         self.expires_at - 60 > now_unix()
+    }
+}
+
+impl std::fmt::Debug for JavaProfile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("JavaProfile")
+            .field("uuid", &self.uuid)
+            .field("name", &self.name)
+            .field("expires_at", &self.expires_at)
+            .finish_non_exhaustive()
     }
 }
 
@@ -81,6 +91,7 @@ impl Account {
         if status.is_success() {
             return Ok(());
         }
-        Err(Error::Status { endpoint: JOIN.into(), status: status.as_u16(), body: resp.text().await.unwrap_or_default() })
+        let body = super::http::read_body(resp, JOIN).await.unwrap_or_default();
+        Err(Error::Status { endpoint: JOIN.into(), status: status.as_u16(), body: super::http::summary(&body) })
     }
 }

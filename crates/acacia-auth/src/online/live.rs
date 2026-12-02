@@ -10,7 +10,7 @@ use super::http::Http;
 use crate::jwt::now_unix;
 use crate::{Error, Result};
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct DeviceCodePrompt {
     pub user_code: String,
     pub verification_uri: String,
@@ -22,7 +22,7 @@ pub struct DeviceCodePrompt {
     pub issued_at: i64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct MsaToken {
     pub access_token: String,
     pub refresh_token: Option<String>,
@@ -164,22 +164,43 @@ pub(crate) async fn refresh(http: &Http, title: Title, token: &MsaToken) -> Resu
 async fn token_request(req: reqwest::RequestBuilder, endpoint: &str) -> Result<MsaToken> {
     let resp = req.send().await?;
     let status = resp.status();
-    let body = resp.bytes().await?;
+    let body = super::http::read_body(resp, endpoint).await?;
     if !status.is_success() {
         return Err(match serde_json::from_slice::<OAuthError>(&body) {
             Ok(e) => Error::OAuth { code: e.error, description: e.error_description },
             Err(_) => Error::Status {
                 endpoint: endpoint.into(),
                 status: status.as_u16(),
-                body: String::from_utf8_lossy(&body).into_owned(),
+                body: super::http::summary(&body),
             },
         });
     }
-    let t: TokenResponse = serde_json::from_slice(&body)?;
+    let t: TokenResponse = serde_json::from_slice(&body).map_err(|e| Error::Protocol {
+        endpoint: endpoint.into(),
+        reason: format!("{:?} at line {} column {}", e.classify(), e.line(), e.column()),
+    })?;
     Ok(MsaToken {
         access_token: t.access_token,
         refresh_token: t.refresh_token,
         expires_at: now_unix() + t.expires_in,
         user_id: t.user_id,
     })
+}
+
+impl std::fmt::Debug for DeviceCodePrompt {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DeviceCodePrompt")
+            .field("user_code", &self.user_code)
+            .field("verification_uri", &self.verification_uri)
+            .field("expires_in", &self.expires_in)
+            .field("interval", &self.interval)
+            .field("issued_at", &self.issued_at)
+            .finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for MsaToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MsaToken").field("expires_at", &self.expires_at).field("user_id", &self.user_id).finish_non_exhaustive()
+    }
 }

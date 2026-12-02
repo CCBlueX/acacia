@@ -48,10 +48,10 @@ impl Http {
     /// an Xbox `X-Err` code (header or `XErr` body field), else [`Error::Status`].
     pub async fn json<T: DeserializeOwned>(&self, req: RequestBuilder, endpoint: &str) -> Result<T> {
         let resp = self.send(req, endpoint).await?;
-        let bytes = resp.bytes().await?;
+        let bytes = read_body(resp, endpoint).await?;
         serde_json::from_slice(&bytes).map_err(|e| Error::Protocol {
             endpoint: endpoint.into(),
-            reason: format!("{e}: {}", truncate(&bytes)),
+            reason: format!("{:?} at line {} column {} ({})", e.classify(), e.line(), e.column(), summary(&bytes)),
         })
     }
 
@@ -67,7 +67,7 @@ impl Http {
             .get("x-err")
             .and_then(|v| v.to_str().ok())
             .and_then(|v| v.parse::<u32>().ok());
-        let body = resp.bytes().await.unwrap_or_default();
+        let body = read_body(resp, endpoint).await.unwrap_or_default();
         let json = serde_json::from_slice::<serde_json::Value>(&body).ok();
         // Keys only: failed Xbox responses can still carry live tokens.
         let keys: Vec<&str> = json.as_ref().and_then(|v| v.as_object()).map(|o| o.keys().map(String::as_str).collect()).unwrap_or_default();
@@ -80,7 +80,7 @@ impl Http {
         if let Some(url) = field("WebPage").and_then(serde_json::Value::as_str) {
             return Err(Error::ActionRequired { endpoint: endpoint.into(), url: url.into() });
         }
-        Err(Error::Status { endpoint: endpoint.into(), status, body: truncate(&body) })
+        Err(Error::Status { endpoint: endpoint.into(), status, body: summary(&body) })
     }
 
     /// POST `body` with the headers every Xbox auth request carries plus its `Signature`.
@@ -120,7 +120,22 @@ impl Http {
     }
 }
 
-fn truncate(body: &[u8]) -> String {
-    let s = String::from_utf8_lossy(&body[..body.len().min(512)]);
-    s.into_owned()
+pub(crate) async fn read_body(mut resp: Response, endpoint: &str) -> Result<Vec<u8>> {
+    let mut body = Vec::new();
+    while let Some(chunk) = resp.chunk().await? {
+        if body.len() + chunk.len() > 1 << 20 {
+            return Err(Error::Protocol { endpoint: endpoint.into(), reason: "response larger than 1 MiB".into() });
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(body)
+}
+
+pub(crate) fn summary(body: &[u8]) -> String {
+    match serde_json::from_slice::<serde_json::Value>(body) {
+        Ok(serde_json::Value::Object(fields)) => {
+            format!("fields {}", fields.keys().map(String::as_str).collect::<Vec<_>>().join(", "))
+        }
+        _ => format!("{} bytes", body.len()),
+    }
 }

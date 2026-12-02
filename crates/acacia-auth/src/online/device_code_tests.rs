@@ -99,3 +99,34 @@ fn default_endpoints_are_the_real_services() {
     assert_eq!(endpoints.java_profile, "https://api.minecraftservices.com/minecraft/profile");
     assert_eq!(endpoints.playfab, None);
 }
+
+#[tokio::test]
+async fn failed_bodies_keep_no_token_and_are_read_up_to_one_mib() {
+    static HUGE: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| "x".repeat((1 << 20) + 1));
+    let live_token = serve(vec![(500, r#"{"access_token":"secret-token"}"#), (500, HUGE.as_str())]);
+    let endpoints = Endpoints { live_token, ..Endpoints::default() };
+    let client = AuthClient::new(AuthConfig { endpoints, ..AuthConfig::default() }).unwrap();
+    let error = client.check_device_code(&prompt(900)).await.unwrap_err();
+    assert!(matches!(&error, Error::Status { status: 500, body, .. } if body == "fields access_token"), "{error:?}");
+    assert!(!format!("{error:?} {error}").contains("secret-token"));
+    match client.check_device_code(&prompt(900)).await {
+        Err(Error::Protocol { reason, .. }) => assert_eq!(reason, "response larger than 1 MiB"),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn tokens_do_not_show_in_debug() {
+    let token = super::MsaToken {
+        access_token: "secret-access".into(),
+        refresh_token: Some("secret-refresh".into()),
+        expires_at: 1,
+        user_id: None,
+    };
+    let mut tokens = super::CachedTokens::new(Some(token));
+    tokens.client_key = Some("secret-key".into());
+    let shown = format!("{tokens:?} {:?}", prompt(900));
+    for secret in ["secret", &tokens.xbox_device_key, "device\""] {
+        assert!(!shown.contains(secret), "{shown}");
+    }
+}
