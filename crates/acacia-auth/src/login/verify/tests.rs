@@ -38,6 +38,27 @@ fn client_built_token_login_verifies() {
 }
 
 #[test]
+fn a_token_verifies_without_its_login() {
+    let client = ec_key();
+    let token = verifier().verify_token(&rs256(&token_claims(&client)), NOW).unwrap();
+    assert!(token.authenticated);
+    assert_eq!(token.identity.xuid, XUID);
+    assert_eq!(token.identity.display_name, "Steve");
+    assert_eq!(token.client_key, public(&client));
+
+    let named = OfflineIdentity { name: "Alex", xuid: XUID, uuid: &offline_identity("Alex") };
+    let offline = verifier().verify_token(&crate::login::offline_multiplayer_token(&named, &client), jwt::now_unix()).unwrap();
+    assert!(!offline.authenticated);
+    assert_eq!(offline.identity.xuid, "");
+    assert_eq!(offline.client_key, public(&client));
+
+    let stale = verifier().verify_token(&rs256(&token_claims(&client)), NOW + 7200).unwrap_err();
+    assert_eq!(stale, VerifyError::Expired { part: Part::Token });
+    let unknown = issuer_jwt(&json!({"alg": "RS256", "kid": "OTHER"}), &token_claims(&client));
+    assert_eq!(verifier().verify_token(&unknown, NOW).unwrap_err(), VerifyError::UnknownSigningKey { kid: Some("OTHER".into()) });
+}
+
+#[test]
 fn xuid_identity_matches_the_reference_derivation() {
     // Computed independently: md5("pocket-auth-1-xuid:" + xuid) with the version/variant bits set.
     assert_eq!(xuid_identity(XUID).to_string(), "f5bd986c-ca46-3e54-93de-227d4b24503c");

@@ -109,6 +109,8 @@ client_data, client_claims }` or a `VerifyError` naming the failed check and JWT
 - **Client data**: ES384 by that client key. This is what binds a replayed token or chain to its owner, so use
   `VerifiedLogin::client_key` for the encryption handshake. Parsed leniently (missing claims default, unknown ones only in
   `client_claims`); field values are not validated.
+- **Token alone**: `Verifier::verify_token(token, now_unix)` → `VerifiedToken { identity, authenticated, client_key }`, the same
+  checks without a Login around it: what a NetherNet host needs for the token of an offer's `a=identity`.
 - Unauthenticated logins drop any claimed XUID; the UUID is the client's claim (`leguuid` / `extraData.identity`) or derived
   from the name. Guest logins (`AuthenticationType` 1) are refused. Policy (online-mode, duplicate XUIDs) is the server's.
 - Not live-verified: a real vanilla token against the live JWKS; tests use a stand-in RSA issuer.

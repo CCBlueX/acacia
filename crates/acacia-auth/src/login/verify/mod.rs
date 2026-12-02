@@ -61,6 +61,13 @@ pub struct VerifiedLogin {
     pub client_claims: Value,
 }
 
+#[derive(Debug, Clone)]
+pub struct VerifiedToken {
+    pub identity: Identity,
+    pub authenticated: bool,
+    pub client_key: p384::PublicKey,
+}
+
 /// What both credential forms resolve to.
 struct Subject {
     identity: Identity,
@@ -119,6 +126,11 @@ impl Verifier {
     pub fn with_leeway(mut self, seconds: i64) -> Self {
         self.leeway = seconds.max(0);
         self
+    }
+
+    pub fn verify_token(&self, token: &str, now: i64) -> Result<VerifiedToken, VerifyError> {
+        let subject = token::verify(self, token, now)?;
+        Ok(VerifiedToken { identity: subject.identity, authenticated: subject.authenticated, client_key: subject.key })
     }
 
     /// Verifies the connection request of a Login packet (the bytes after the protocol version)
