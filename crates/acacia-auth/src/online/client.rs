@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::tokens::{CachedCredentials, CachedTokens};
 use super::config::{AuthConfig, Title, endpoints as ep};
 use super::http::Http;
-use super::live::{self, DeviceCodePrompt, MsaToken};
+use super::live::{self, DeviceCodePoll, DeviceCodePrompt, MsaToken};
 use super::minecraft::{self, AuthEnvironment, Discovery, PlayFabSession, QosBeacon, ServiceToken, SignalingEnvironment};
 use super::nsal;
 use super::xbox::{self, SisuTokens, XboxToken};
@@ -50,7 +50,7 @@ impl AuthClient {
         live::poll_device_code(&self.http, self.cfg.title, prompt).await
     }
 
-    pub async fn check_device_code(&self, prompt: &DeviceCodePrompt) -> Result<Option<MsaToken>> {
+    pub async fn check_device_code(&self, prompt: &DeviceCodePrompt) -> Result<DeviceCodePoll> {
         live::check_device_code(&self.http, self.cfg.title, prompt).await
     }
 
@@ -100,7 +100,7 @@ impl AuthClient {
 
         let chain =
             minecraft::mojang_chain(&self.http, &mp_xsts, &client_pub, &self.cfg.game_version).await?;
-        let identity = chain_identity(&chain)?;
+        let identity = chain_identity(&chain, &self.http.endpoints.mojang_chain)?;
 
         let playfab = self.playfab_with(state).await?;
         let service = self.service_token_with(state).await?;
@@ -268,7 +268,7 @@ struct ChainIdentity {
 
 /// Reads `extraData` and the earliest `exp` from the Mojang chain (unverified: it came straight
 /// from Mojang over TLS; servers do the verification).
-fn chain_identity(chain: &[String]) -> Result<ChainIdentity> {
+fn chain_identity(chain: &[String], endpoint: &str) -> Result<ChainIdentity> {
     let mut extra: Option<Value> = None;
     let mut expiry = i64::MAX;
     for token in chain {
@@ -281,7 +281,7 @@ fn chain_identity(chain: &[String]) -> Result<ChainIdentity> {
         }
     }
     let extra = extra.ok_or_else(|| Error::Protocol {
-        endpoint: ep::MOJANG_CHAIN.into(),
+        endpoint: endpoint.into(),
         reason: "chain has no extraData".into(),
     })?;
     let field = |k: &str| extra.get(k).and_then(Value::as_str).unwrap_or_default().to_owned();

@@ -2,7 +2,7 @@ use std::io::{Read, Write};
 use std::net::TcpListener;
 
 use super::config::{AuthConfig, Endpoints};
-use super::{AuthClient, DeviceCodePrompt};
+use super::{AuthClient, DeviceCodePoll, DeviceCodePrompt};
 use crate::Error;
 use crate::jwt::now_unix;
 
@@ -28,7 +28,7 @@ fn serve(responses: Vec<(u16, &'static str)>) -> String {
                 }
             }
             let response = format!(
-                "HTTP/1.1 {status} X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                "HTTP/1.1 {status} X\r\ncontent-type: application/json\r\nlocation: /token\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
                 body.len()
             );
             stream.write_all(response.as_bytes()).unwrap();
@@ -60,9 +60,11 @@ async fn one_poll_per_call_against_the_configured_endpoint() {
     let client = AuthClient::new(AuthConfig { endpoints, ..AuthConfig::default() }).unwrap();
     let prompt = prompt(900);
 
-    assert_eq!(client.check_device_code(&prompt).await.unwrap(), None);
-    assert_eq!(client.check_device_code(&prompt).await.unwrap(), None);
-    let token = client.check_device_code(&prompt).await.unwrap().unwrap();
+    assert_eq!(client.check_device_code(&prompt).await.unwrap(), DeviceCodePoll::Pending);
+    assert_eq!(client.check_device_code(&prompt).await.unwrap(), DeviceCodePoll::SlowDown);
+    let DeviceCodePoll::Token(token) = client.check_device_code(&prompt).await.unwrap() else {
+        panic!("the third poll signs in");
+    };
     assert_eq!(token.access_token, "access");
     assert_eq!(token.refresh_token.as_deref(), Some("refresh"));
     assert!(matches!(client.check_device_code(&prompt).await, Err(Error::DeviceCodeDeclined)));
@@ -74,6 +76,20 @@ async fn an_expired_code_is_not_polled() {
     let mut prompt = prompt(900);
     prompt.issued_at -= 901;
     assert!(matches!(client.check_device_code(&prompt).await, Err(Error::DeviceCodeExpired)));
+}
+
+#[tokio::test]
+async fn a_redirect_is_an_error_and_is_not_followed() {
+    let live_token = serve(vec![
+        (307, "{}"),
+        (200, r#"{"token_type":"bearer","expires_in":86400,"access_token":"access"}"#),
+    ]);
+    let endpoints = Endpoints { live_token: live_token.clone(), ..Endpoints::default() };
+    let client = AuthClient::new(AuthConfig { endpoints, ..AuthConfig::default() }).unwrap();
+    match client.check_device_code(&prompt(900)).await {
+        Err(Error::Status { endpoint, status: 307, .. }) => assert_eq!(endpoint, live_token),
+        other => panic!("{other:?}"),
+    }
 }
 
 #[test]

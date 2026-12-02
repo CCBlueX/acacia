@@ -33,7 +33,7 @@ pub use tokens::{CachedCredentials, CachedTokens};
 pub use client::AuthClient;
 pub use config::endpoints::RP_XBOXLIVE as XBOX_LIVE_RELYING_PARTY;
 pub use config::{AuthConfig, Endpoints, GAME_VERSION, Title};
-pub use live::{DeviceCodePrompt, MsaToken};
+pub use live::{DeviceCodePoll, DeviceCodePrompt, MsaToken};
 pub use minecraft::{PlayFabSession, QosBeacon, ServiceToken, SignalingEnvironment};
 pub use friend_world::{
     ConnectionKind, FriendWorld, MINECRAFT_SCID, MINECRAFT_TEMPLATE, SessionRef, WorldConnection, connections,

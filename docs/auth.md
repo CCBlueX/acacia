@@ -16,6 +16,11 @@ cross-checked with prismarine-auth 2.7.0. "Live-verified" = exercised against th
 | NintendoSwitch (prismarine) | 00000000441cc96b | 2047319603 | `XAL` | Nintendo / 0.0.0 |
 
 Online logins are Android-titled, so `ClientData.DeviceOS` stays 1 (Android) as gophertunnel forces.
+NintendoSwitch is the title whose sign-in also gets a Java Edition token (step 12); it skips SISU (step 3).
+
+`AuthConfig.endpoints` (`Endpoints`, defaults = the URLs below) replaces any of them, e.g. for a local stand-in;
+`playfab` replaces `https://<title>.playfabapi.com`. Redirects are never followed: a 3xx is `Error::Status`,
+so a body with a refresh token is not sent twice.
 
 ## Token chain
 1. **MSA device code** (live-verified, both client IDs): form `POST https://login.live.com/oauth20_connect.srf`
@@ -23,6 +28,8 @@ Online logins are Android-titled, so `ClientData.DeviceOS` stays 1 (Android) as 
    Poll `POST https://login.live.com/oauth20_token.srf` `client_id, grant_type=urn:ietf:params:oauth:grant-type:device_code,
    device_code, scope`; `authorization_pending` / `slow_down` (+5 s) / `expired_token`. Refresh: same URL,
    `grant_type=refresh_token, refresh_token, scope, client_id`, `User-Agent` = title UA.
+   `AuthClient::check_device_code` polls once (`DeviceCodePoll::Token` / `Pending` / `SlowDown`) for callers
+   that keep the prompt elsewhere; `poll_device_code` loops.
 2. **Device token** (live-verified): `POST https://device.auth.xboxlive.com/device/authenticate`, headers
    `User-Agent`, `Content-Type: application/json`, `x-xbl-contract-version: 1`, `Signature`. Body
    `{RelyingParty:"http://auth.xboxlive.com", TokenType:"JWT", Properties:{AuthMethod:"ProofOfPossession",
@@ -30,6 +37,11 @@ Online logins are Android-titled, so `ClientData.DeviceOS` stays 1 (Android) as 
 3. **SISU**: `POST https://sisu.xboxlive.com/authorize` (UA + Signature, no contract header) body
    `{AccessToken:"t=<msa>", AppId:client_id, DeviceToken, ProofKey, RelyingParty:"http://xboxlive.com",
    Sandbox:"RETAIL", SiteName:"user.auth.xboxlive.com", UseModernGamertag:true}` → Title/User/Authorization tokens.
+   Android only. NintendoSwitch gets the same three the `live` way (prismarine-auth's flow for this title):
+   `POST https://title.auth.xboxlive.com/title/authenticate` `{RelyingParty:"http://auth.xboxlive.com", TokenType:"JWT",
+   Properties:{AuthMethod:"RPS", DeviceToken, RpsTicket:"t=<msa>", SiteName:"user.auth.xboxlive.com", ProofKey}}`,
+   `POST https://user.auth.xboxlive.com/user/authenticate` `{..., Properties:{AuthMethod:"RPS", SiteName, RpsTicket}}`
+   (headers as 2), then XSTS (step 5) for `http://xboxlive.com`. Not live-verified.
 4. **Relying parties** via NSAL like go-xsapi: `GET https://title.mgt.xboxlive.com/titles/current/endpoints`
    (xboxlive.com XSTS + Signature), then `titles/default/endpoints?type=1`; fqdn beats wildcard.
    Fallbacks: `https://multiplayer.minecraft.net/`, `http://playfab.xboxlive.com/`.
@@ -52,6 +64,14 @@ Online logins are Android-titled, so `ClientData.DeviceOS` stays 1 (Android) as 
 11. **Friends' worlds (MPSD)**: `http://xboxlive.com` XSTS, signed, XSAPI headers (`xsapi.rs`). `POST
     sessiondirectory.xboxlive.com/handles/query`, `PUT handles/<id>/session`, `POST handles` (activity), `PUT`/`GET`
     the session; RTA `wss://rta.xboxlive.com/connect`. Spec docs/research/friends-join.md. Not live-verified.
+12. **Java Edition** (NintendoSwitch title; Minecraft services answers Android with 403): XSTS for
+    `rp://api.minecraftservices.com/`, `POST https://api.minecraftservices.com/authentication/login_with_xbox`
+    `{"identityToken":"XBL3.0 x=<uhs>;<token>"}` → `access_token`, `expires_in`; `GET .../minecraft/profile` (Bearer)
+    → `id` (undashed UUID), `name`; 404 without Java Edition. `AuthClient::java_profile_with`, `Account::java_profile`.
+    Not live-verified.
+
+`AuthClient::credentials_for_key(state, <client SPKI b64>)` runs steps 2–10 for a key whose private half the
+caller does not hold; `credentials_with` is the same with a `SigningKey`.
 
 **Signature header** (differentially tested vs go-xsapi): base64(`u32be 1 ‖ i64be filetime ‖ r‖s`), P-256/SHA-256 over
 `u32be 1,0, i64be filetime,0, method,0, path?query,0, Authorization,0, body,0`; filetime = unix_ns/100 + 116444736000000000,

@@ -20,7 +20,8 @@ pub(crate) struct Http {
 
 impl Http {
     pub fn new(cfg: &AuthConfig) -> Result<Self> {
-        let mut builder = reqwest::Client::builder().timeout(cfg.timeout);
+        let mut builder =
+            reqwest::Client::builder().timeout(cfg.timeout).redirect(reqwest::redirect::Policy::none());
         if let Some(proxy) = &cfg.proxy {
             builder = builder.proxy(reqwest::Proxy::all(proxy)?);
         }
