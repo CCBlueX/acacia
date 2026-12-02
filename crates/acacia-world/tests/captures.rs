@@ -76,6 +76,7 @@ fn geyser_start_game_lists_custom_blocks() {
 
 /// Geyser sends full chunks (`sub_chunk_count` > 0, cache disabled); the lab world is superflat.
 #[test]
+#[ignore = "the capture is from protocol 2193 (block_palette.26_50); its runtime ids do not match the 26.60 palette"]
 fn geyser_chunks_decode_to_plausible_terrain() {
     let world = geyser_world();
     let registry = world.registry().clone();

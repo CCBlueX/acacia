@@ -8,14 +8,16 @@ import * as R from './rules.mjs';
 import { miningTable, UNKNOWN_MINING } from './mining.mjs';
 import { lightFor } from './light.mjs';
 
-const GEYSER_PALETTE = 'block_palette.26_50.nbt';
+const GEYSER_PALETTE = 'block_palette.26_60.nbt';
 const MCDATA_VERSION = '1.26.30';
+const GEYSER_COMMIT = 'fd35d5918ae8e8b6c05d91179315fa00413c1f65';
+const MCDATA_COMMIT = '9001b1ead1b14b554b88978ff97bcfe7233a2b31';
 const SOURCES = {
-  [GEYSER_PALETTE]: `https://raw.githubusercontent.com/GeyserMC/Geyser/master/core/src/main/resources/bedrock/${GEYSER_PALETTE}`,
-  'blockStates.json': `https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/bedrock/${MCDATA_VERSION}/blockStates.json`,
-  'blocks.json': `https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/bedrock/${MCDATA_VERSION}/blocks.json`,
-  'blockCollisionShapes.json': `https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/bedrock/${MCDATA_VERSION}/blockCollisionShapes.json`,
-  'blocksJ2B.json': `https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/bedrock/${MCDATA_VERSION}/blocksJ2B.json`,
+  [GEYSER_PALETTE]: `https://raw.githubusercontent.com/GeyserMC/Geyser/${GEYSER_COMMIT}/core/src/main/resources/bedrock/${GEYSER_PALETTE}`,
+  'blockStates.json': `https://raw.githubusercontent.com/PrismarineJS/minecraft-data/${MCDATA_COMMIT}/data/bedrock/${MCDATA_VERSION}/blockStates.json`,
+  'blocks.json': `https://raw.githubusercontent.com/PrismarineJS/minecraft-data/${MCDATA_COMMIT}/data/bedrock/${MCDATA_VERSION}/blocks.json`,
+  'blockCollisionShapes.json': `https://raw.githubusercontent.com/PrismarineJS/minecraft-data/${MCDATA_COMMIT}/data/bedrock/${MCDATA_VERSION}/blockCollisionShapes.json`,
+  'blocksJ2B.json': `https://raw.githubusercontent.com/PrismarineJS/minecraft-data/${MCDATA_COMMIT}/data/bedrock/${MCDATA_VERSION}/blocksJ2B.json`,
 };
 
 const here = dirname(fileURLToPath(import.meta.url));

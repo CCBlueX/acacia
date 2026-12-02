@@ -1,27 +1,33 @@
 # acacia-world
 
-Network-free world state for Bedrock 1.26.5x (protocol 2193): block registry, chunk decoding, and
+Network-free world state for Bedrock 1.26.6x (protocol 2225): block registry, chunk decoding, and
 chunk storage shared between bots on one server.
 
 ## Data sources (regenerate with `node crates/acacia-world/tools/gen-blocks.mjs [cacheDir]`)
 
-- **State list and order**: Geyser `core/src/main/resources/bedrock/block_palette.26_50.nbt` (MIT), 22 091
+- **State list and order**: Geyser `core/src/main/resources/bedrock/block_palette.26_60.nbt` (MIT), 23 960
   states already sorted by FNV-1 64 of the name (the generator asserts this). Includes each state's
   `network_id` (FNV-1a 32 of LE NBT `{name, states}`) for servers with hashed ids (BDS).
 - **Collision**: minecraft-data `bedrock/1.26.30/{blocks,blockStates,blockCollisionShapes,blocksJ2B}.json`
-  (MIT). Already carries most of Boar's Bedrock diffs (chest, trapdoor 0.1825, bed, honey, cactus...).
+  at commit `9001b1e` (MIT; later commits renumber the harvest tool items). Already carries most of Boar's
+  Bedrock diffs (chest, trapdoor 0.1825, bed, honey, cactus...).
 - **Bedrock overrides, friction, flags**: Boar (MIT) `BedrockCollision.java`, `AbstractBoarBlockState.java`,
   `GeyserBlockMappings.java`; ported into `tools/rules.mjs`.
 - **Mining** (`tools/mining.mjs`): minecraft-data `blocks.json` `hardness`, `material` (→ `Material`) and
   `harvestTools` (item ids 939 + 5·tier + kind, 1134 = shears → allowed tool kinds + minimum harvest level).
-  Blocks missing from minecraft-data borrow via `templateFor`; the rest (`shelf_mushroom`) get NaN hardness.
+  Blocks missing from minecraft-data borrow via `templateFor`; the rest (`shelf_mushroom`, and the 26.60
+  `icicle`, `ice_crystal`, `disc_press`, which also fall back to a full cube) get NaN hardness.
 - **Light** (`tools/light.mjs`): minecraft-data `emitLight`/`filterLight`, corrected from minecraft.wiki/w/Light:
   its Bedrock filter table (leaves and ice 2, slabs 1, beacon 14...) and state-dependent emitters (`lit_*`
   blocks, candles, sea pickles, respawn anchors, copper bulbs, campfires, lava cauldrons, `light_block_N`).
-- Output: `data/blocks.bin` (~610 KB, `include_bytes!`, parsed once on first use).
+- Output: `data/blocks.bin` (~850 KB, `include_bytes!`, parsed once on first use).
 - **Selection** (aim shapes): a static BDS read, packed by `tools/gen-selection.py` into `data/selection.bin` (~80 KB)
   in `blocks.bin` order. Regenerate it whenever `blocks.bin` changes. `selection::boxes_at(world, registry, pos)`
   gives the boxes where a block stands, with its random offset and neighbours. See docs/selection-shapes.md.
+- **26.60 carry-over**: `selection.bin` and `neutral.bin` were carried over from the 26.50 tables with
+  `tools/remap-tables.py <previous blocks.bin>`, which keys rows by name and properties. The states 26.60
+  changed (`redstone_wire`, `fire`, `chorus_plant`) and its new blocks take their block's first previous row or
+  a full cube, with the neutral mapping marked inexact. Regenerate both from their sources to replace them.
 - **Raycast**: `ray::cast(world, origin, dir, reach, shape)` gives the first shape the ray enters, block by block.
   The caller chooses which boxes count.
 

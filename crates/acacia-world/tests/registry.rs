@@ -13,8 +13,8 @@ fn b(min: [f32; 3], max: [f32; 3]) -> Aabb {
 #[test]
 fn palette_shape_and_order() {
     let r = BlockRegistry::vanilla();
-    assert_eq!(r.len(), 22091);
-    assert_eq!(r.air_id(), 17025);
+    assert_eq!(r.len(), 23960);
+    assert_eq!(r.air_id(), 18894);
     assert!(r.get(r.air_id()).unwrap().is_air());
     assert!(r.get(r.len() as u32).is_none());
     let names: Vec<&str> = (0..r.len() as u32).map(|i| r.get(i).unwrap().name).collect();
