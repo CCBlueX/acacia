@@ -24,6 +24,8 @@ pub(crate) struct Reassembler {
     buf: Vec<u8>,
     /// Fragments still expected after the last one received; None between messages.
     remaining: Option<u8>,
+    /// Largest message accepted; 0 means no bound beyond the 256 fragments.
+    pub(crate) max: usize,
 }
 
 impl Reassembler {
@@ -35,6 +37,9 @@ impl Reassembler {
             && expected.checked_sub(1) != Some(*remaining)
         {
             return Err(Error::Framing("fragment count out of sequence"));
+        }
+        if self.max > 0 && self.buf.len() + payload.len() > self.max {
+            return Err(Error::Framing("message larger than allowed"));
         }
         self.buf.extend_from_slice(payload);
         if *remaining > 0 {
@@ -73,5 +78,12 @@ mod tests {
         assert!(r.push(&[0, 1]).is_err());
         assert!(fragments(&[0; 300], 2).is_err());
         assert!(Reassembler::default().push(&[]).is_err());
+    }
+
+    #[test]
+    fn rejects_a_message_over_its_bound() {
+        let mut r = Reassembler { max: 4, ..Reassembler::default() };
+        assert!(r.push(&[1, 1, 2]).unwrap().is_none());
+        assert!(r.push(&[0, 3, 4, 5]).is_err());
     }
 }

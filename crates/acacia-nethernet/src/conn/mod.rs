@@ -177,6 +177,12 @@ impl Connection {
         self.reliable.is_some() && self.unreliable.is_some()
     }
 
+    /// Closes the connection when the peer sends a reliable message longer than `bytes`
+    /// (unbounded but for the 256-fragment frame limit by default).
+    pub fn set_max_message(&mut self, bytes: usize) {
+        self.reassembler.max = bytes;
+    }
+
     /// Queues one game message (sent once the channels are open).
     pub fn send(&mut self, msg: Bytes, now: Instant) {
         self.unsent.push_back(msg);

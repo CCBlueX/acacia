@@ -198,7 +198,7 @@ impl Client {
                     mtu: self.mtu,
                     idle_timeout: self.cfg.idle_timeout,
                     ping_interval: self.cfg.ping_interval,
-                    recv_limits: RecvLimits::CLIENT,
+                    recv_limits: self.cfg.recv_limits,
                     congestion_window: false,
                 };
                 let mut conn = Conn::new(self.epoch, cfg, now);

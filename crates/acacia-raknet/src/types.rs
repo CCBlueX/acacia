@@ -2,6 +2,8 @@ use std::time::Duration;
 
 use bytes::Bytes;
 
+use crate::reliability::RecvLimits;
+
 #[derive(Debug, Clone)]
 pub struct Config {
     pub guid: u64,
@@ -11,6 +13,8 @@ pub struct Config {
     pub connect_timeout: Duration,
     pub idle_timeout: Duration,
     pub ping_interval: Duration,
+    /// Bounds on what the server can make this client buffer; [`RecvLimits::CLIENT`] by default.
+    pub recv_limits: RecvLimits,
 }
 
 impl Config {
@@ -22,6 +26,7 @@ impl Config {
             connect_timeout: Duration::from_secs(10),
             idle_timeout: Duration::from_secs(10),
             ping_interval: Duration::from_secs(2),
+            recv_limits: RecvLimits::CLIENT,
         }
     }
 }
